@@ -1,9 +1,14 @@
 import { ChevronRight } from "lucide-react";
 import Button from "../components/Button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { signOut } from "firebase/auth";
 import { auth } from "../lib/firebase";
+import {
+  subscribeNotificationSettings,
+  updateBatteryAlertSetting,
+} from "../services/notificationService";
+import { registerFcmToken } from "../services/fcmService";
 
 type ConnectionMode = "always" | "sleep";
 
@@ -21,6 +26,8 @@ const SettingsPage = () => {
   const [isKnockModalOpen, setIsKnockModalOpen] = useState(false);
 
   const [isToggleOn, setIsToggleOn] = useState(true);
+  const [isNotificationLoading, setIsNotificationLoading] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
@@ -49,8 +56,46 @@ const SettingsPage = () => {
   };
 
   // 배터리 알림 토글
-  const handleToggle = () => {
-    setIsToggleOn((prev) => !prev);
+  useEffect(() => {
+    const unsubscribe = subscribeNotificationSettings((settings) => {
+      setIsToggleOn(settings.batteryAlertsEnabled);
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  const handleToggle = async () => {
+    if (isNotificationLoading) return;
+
+    setIsNotificationLoading(true);
+    setNotificationError("");
+
+    try {
+      if (!isToggleOn) {
+        // 알림 활성화 시 FCM 기기 등록
+        await registerFcmToken();
+
+        // 등록 성공 후 Firebase 설정 변경
+        await updateBatteryAlertSetting(true);
+
+        setIsToggleOn(true);
+      } else {
+        // 알림 비활성화
+        await updateBatteryAlertSetting(false);
+
+        setIsToggleOn(false);
+      }
+    } catch (error) {
+      console.error("배터리 알림 설정 실패:", error);
+
+      setNotificationError(
+        error instanceof Error ? error.message : "알림 설정에 실패했습니다.",
+      );
+    } finally {
+      setIsNotificationLoading(false);
+    }
   };
 
   // 로그아웃
@@ -145,25 +190,35 @@ const SettingsPage = () => {
                 <ChevronRight className="text-[22px] text-[#8a8f97]" />
               </button>
             </div>
-            <div className="flex w-full px-6 py-4.5 items-center justify-between border-t border-line">
-              <div className="flex flex-col gap-0.5">
-                <div className="font-bold text-dark">배터리 부족 알림</div>
-                <div className="text-sm text-sub">
-                  20% 미만이면 알림 + 자동 절전
+            <div className="flex flex-col gap-2 px-6 py-4.5 border-t border-line">
+              <div className="flex w-full items-center justify-between">
+                <div className="flex flex-col gap-0.5">
+                  <div className="font-bold text-dark">배터리 부족 알림</div>
+                  <div className="text-sm text-sub">20% 미만이면 푸시 알림</div>
                 </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isToggleOn}
+                  aria-label="배터리 부족 알림"
+                  onClick={handleToggle}
+                  disabled={isNotificationLoading}
+                  className={`flex items-center w-12 h-7 px-0.75 rounded-full transition-colors disabled:opacity-50 ${
+                    isToggleOn ? "bg-ok justify-end" : "bg-sub justify-start"
+                  }`}
+                >
+                  <div className="flex w-5.5 h-5.5 rounded-full bg-white shadow-sm" />
+                </button>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isToggleOn}
-                aria-label="배터리 부족 알림"
-                onClick={handleToggle}
-                className={`flex items-center w-12 h-7 px-0.75 rounded-full transition-colors ${
-                  isToggleOn ? "bg-ok justify-end" : "bg-sub justify-start"
-                }`}
-              >
-                <div className="flex w-5.5 h-5.5 rounded-full bg-white shadow-sm" />
-              </button>
+
+              {isNotificationLoading && (
+                <div className="text-xs text-sub">알림 설정 변경 중...</div>
+              )}
+
+              {notificationError && (
+                <div className="text-xs text-alarm">{notificationError}</div>
+              )}
             </div>
             <div className="flex w-full px-6 py-4.5 items-center justify-between border-t border-line">
               <div className="hidden lg:flex flex-col gap-0.5">

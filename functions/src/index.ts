@@ -1,10 +1,9 @@
+import {initializeApp} from "firebase-admin/app";
+import {getDatabase} from "firebase-admin/database";
+import {getMessaging} from "firebase-admin/messaging";
 
-import { initializeApp } from "firebase-admin/app";
-import { getDatabase } from "firebase-admin/database";
-import { getMessaging } from "firebase-admin/messaging";
-
-import { setGlobalOptions } from "firebase-functions";
-import { onValueWritten } from "firebase-functions/v2/database";
+import {setGlobalOptions} from "firebase-functions";
+import {onValueWritten} from "firebase-functions/v2/database";
 
 // Functions 실행 제한
 setGlobalOptions({
@@ -13,7 +12,8 @@ setGlobalOptions({
 
 // Firebase Admin 초기화
 initializeApp({
-  databaseURL: "https://hidden-doorlock-default-rtdb.asia-southeast1.firebasedatabase.app",
+  databaseURL:
+    "https://hidden-doorlock-default-rtdb.asia-southeast1.firebasedatabase.app",
 });
 
 const db = getDatabase();
@@ -47,9 +47,7 @@ export const onBatteryLevelChanged = onValueWritten(
     }
 
     // 같은 Firebase 이벤트의 중복 실행 방지
-    const eventRef = db.ref(
-      "door/notificationState/lastBatteryAlertEventId",
-    );
+    const eventRef = db.ref("door/notificationState/lastBatteryAlertEventId");
 
     const claim = await eventRef.transaction((current) => {
       if (current === event.id) {
@@ -64,14 +62,10 @@ export const onBatteryLevelChanged = onValueWritten(
     }
 
     // 알림 설정 조회
-    const settingsSnapshot = await db
-      .ref("door/notificationSettings")
-      .get();
+    const settingsSnapshot = await db.ref("door/notificationSettings").get();
 
     // 등록된 FCM 토큰 조회
-    const tokensSnapshot = await db
-      .ref("door/notificationTokens")
-      .get();
+    const tokensSnapshot = await db.ref("door/notificationTokens").get();
 
     if (!settingsSnapshot.exists() || !tokensSnapshot.exists()) {
       return;
@@ -102,21 +96,19 @@ export const onBatteryLevelChanged = onValueWritten(
       for (const [key, value] of Object.entries(userTokens)) {
         // 토큰은 문자열 또는 { token: "..." } 형태 지원
         const token =
-          typeof value === "string"
-            ? value
-            : (value as { token?: string })?.token;
+          typeof value === "string" ?
+            value :
+            (value as { token?: string })?.token;
 
         if (token) {
-          targets.push({ uid, key, token });
+          targets.push({uid, key, token});
         }
       }
     }
 
     // 중복 토큰 제거
     const uniqueTargets = Array.from(
-      new Map(
-        targets.map((target) => [target.token, target]),
-      ).values(),
+      new Map(targets.map((target) => [target.token, target])).values(),
     );
 
     if (uniqueTargets.length === 0) {
@@ -167,9 +159,7 @@ export const onBatteryLevelChanged = onValueWritten(
             const target = batch[index];
 
             return db
-              .ref(
-                `door/notificationTokens/${target.uid}/${target.key}`,
-              )
+              .ref(`door/notificationTokens/${target.uid}/${target.key}`)
               .remove();
           }
 
@@ -180,7 +170,8 @@ export const onBatteryLevelChanged = onValueWritten(
       await Promise.all(removals);
 
       console.log(
-        `배터리 부족 알림 전송 결과: ${response.successCount} 성공, ${response.failureCount} 실패`,
+        `배터리 부족 알림 전송 결과: ${response.successCount} 성공, ` +
+          `${response.failureCount} 실패`,
       );
     }
   },
