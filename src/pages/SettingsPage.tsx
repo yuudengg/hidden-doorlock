@@ -25,7 +25,7 @@ const SettingsPage = () => {
 
   const [isKnockModalOpen, setIsKnockModalOpen] = useState(false);
 
-  const [isToggleOn, setIsToggleOn] = useState(true);
+  const [isToggleOn, setIsToggleOn] = useState<boolean | null>(null);
   const [isNotificationLoading, setIsNotificationLoading] = useState(false);
   const [notificationError, setNotificationError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -56,10 +56,21 @@ const SettingsPage = () => {
   };
 
   // 배터리 알림 토글
+
   useEffect(() => {
-    const unsubscribe = subscribeNotificationSettings((settings) => {
-      setIsToggleOn(settings.batteryAlertsEnabled);
-    });
+    setIsToggleOn(null);
+    setNotificationError("");
+
+    const unsubscribe = subscribeNotificationSettings(
+      (settings) => {
+        setIsToggleOn(settings.batteryAlertsEnabled);
+        setNotificationError("");
+      },
+      (error) => {
+        setIsToggleOn(null);
+        setNotificationError(error.message);
+      },
+    );
 
     return () => {
       unsubscribe();
@@ -67,7 +78,7 @@ const SettingsPage = () => {
   }, []);
 
   const handleToggle = async () => {
-    if (isNotificationLoading) return;
+    if (isNotificationLoading || isToggleOn === null) return;
 
     setIsNotificationLoading(true);
     setNotificationError("");
@@ -196,14 +207,13 @@ const SettingsPage = () => {
                   <div className="font-bold text-dark">배터리 부족 알림</div>
                   <div className="text-sm text-sub">20% 미만이면 푸시 알림</div>
                 </div>
-
                 <button
                   type="button"
                   role="switch"
-                  aria-checked={isToggleOn}
+                  aria-checked={isToggleOn === true}
                   aria-label="배터리 부족 알림"
                   onClick={handleToggle}
-                  disabled={isNotificationLoading}
+                  disabled={isNotificationLoading || isToggleOn === null}
                   className={`flex items-center w-12 h-7 px-0.75 rounded-full transition-colors disabled:opacity-50 ${
                     isToggleOn ? "bg-ok justify-end" : "bg-sub justify-start"
                   }`}
@@ -211,11 +221,9 @@ const SettingsPage = () => {
                   <div className="flex w-5.5 h-5.5 rounded-full bg-white shadow-sm" />
                 </button>
               </div>
-
               {isNotificationLoading && (
                 <div className="text-xs text-sub">알림 설정 변경 중...</div>
               )}
-
               {notificationError && (
                 <div className="text-xs text-alarm">{notificationError}</div>
               )}

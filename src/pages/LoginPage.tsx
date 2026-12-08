@@ -1,9 +1,10 @@
 import { LockIcon } from "lucide-react";
 import Button from "../components/Button";
 import { useNavigate } from "react-router";
-import { useState } from "react";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { useEffect, useState } from "react";
+import { signInWithEmailAndPassword, onAuthStateChanged } from "firebase/auth";
 import { auth } from "../lib/firebase";
+import { FirebaseError } from "firebase/app";
 
 const inputClass =
   "w-full rounded-xl border px-4 py-3 outline-none transition " +
@@ -22,8 +23,24 @@ const LoginPage = () => {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        navigate("/", { replace: true });
+      }
+      setIsAuthChecking(false);
+    });
+
+    return () => unsubscribe();
+  }, [navigate]);
+
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    // 중복 로그인 요청 방지
+    if (isLoading || isAuthChecking) return;
 
     setError("");
 
@@ -32,17 +49,57 @@ const LoginPage = () => {
       return;
     }
 
+    setIsLoading(true);
+
     try {
-      setIsLoading(true);
       await signInWithEmailAndPassword(auth, email.trim(), password);
 
-      navigate("/", { replace: true });
-    } catch {
-      setError("이메일 또는 비밀번호가 올바르지 않습니다.");
+      // 로그인 성공 후 이동은 onAuthStateChanged에서 처리
+    } catch (err) {
+      if (err instanceof FirebaseError) {
+        switch (err.code) {
+          case "auth/invalid-email":
+            setError("올바른 이메일 형식을 입력해주세요.");
+            break;
+
+          case "auth/invalid-credential":
+          case "auth/user-not-found":
+          case "auth/wrong-password":
+            setError("이메일 또는 비밀번호가 올바르지 않습니다.");
+            break;
+
+          case "auth/user-disabled":
+            setError("사용할 수 없는 계정입니다.");
+            break;
+
+          case "auth/too-many-requests":
+            setError("로그인 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
+            break;
+
+          case "auth/network-request-failed":
+            setError("인터넷 연결을 확인해주세요.");
+            break;
+
+          default:
+            setError("로그인에 실패했습니다. 다시 시도해주세요.");
+        }
+      } else {
+        setError("로그인 중 오류가 발생했습니다.");
+      }
     } finally {
       setIsLoading(false);
     }
   };
+
+  if (isAuthChecking) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-dark lg:bg-bg">
+        <div className="text-sm text-[#A9B0B9] lg:text-sub">
+          로그인 상태를 확인 중입니다...
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-full min-h-dvh items-center justify-center bg-dark px-7 lg:bg-bg lg:gap-35">
@@ -68,27 +125,55 @@ const LoginPage = () => {
           <div className="font-bold text-4xl text-[#1B2430]">다시 오셨네요</div>
           <div className="text-sub">로그인하고 현관 상태를 확인하세요</div>
         </div>
+
         <div className="flex flex-col gap-1.5">
-          <div className={labelClass}>이메일</div>
+          <label htmlFor="email" className={labelClass}>
+            이메일
+          </label>
+
           <input
+            id="email"
+            name="email"
             className={inputClass}
             type="email"
+            autoComplete="username"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            disabled={isLoading}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setError("");
+            }}
             placeholder="you@example.com"
           />
         </div>
+
         <div className="flex flex-col gap-1.5">
-          <div className={labelClass}>비밀번호</div>
+          <label htmlFor="password" className={labelClass}>
+            비밀번호
+          </label>
+
           <input
+            id="password"
+            name="password"
             type="password"
+            autoComplete="current-password"
             className={inputClass}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            disabled={isLoading}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError("");
+            }}
             placeholder="••••••••"
           />
-          {error && <div className="text-alarm">{error}</div>}
+
+          {error && (
+            <div role="alert" className="text-alarm">
+              {error}
+            </div>
+          )}
         </div>
+
         <Button
           label={isLoading ? "로그인 중..." : "로그인"}
           type="submit"

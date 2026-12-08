@@ -14,6 +14,22 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const messaging = getMessaging(app);
 
-onBackgroundMessage(messaging, (payload) => {
+const sw = self as unknown as ServiceWorkerGlobalScope;
+
+onBackgroundMessage(messaging, async (payload) => {
   console.log("백그라운드 메시지 수신:", payload);
+
+  // Firebase SDK가 자동 표시하는 알림은 중복 표시하지 않음
+  if (payload.notification) return;
+
+  const title = payload.data?.title || "히든 도어락";
+
+  const options: NotificationOptions = {
+    body: payload.data?.body || "도어락에서 알림이 도착했습니다.",
+    icon: "/favicon.ico",
+    badge: "/favicon.ico",
+    data: payload.data,
+  };
+
+  await sw.registration.showNotification(title, options);
 });

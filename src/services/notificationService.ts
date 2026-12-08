@@ -1,4 +1,3 @@
-
 import { onValue, ref, set } from "firebase/database";
 import { auth, db } from "../lib/firebase";
 
@@ -9,33 +8,38 @@ export interface NotificationSettings {
 // 알림 설정 실시간 구독
 export const subscribeNotificationSettings = (
   callback: (settings: NotificationSettings) => void,
+  onError?: (error: Error) => void,
 ) => {
   const user = auth.currentUser;
 
   if (!user) {
-    callback({ batteryAlertsEnabled: false });
+    onError?.(new Error("로그인이 필요합니다."));
     return () => {};
   }
 
-  const settingsRef = ref(
-    db,
-    `door/notificationSettings/${user.uid}`,
+  const settingsRef = ref(db, `door/notificationSettings/${user.uid}`);
+
+  return onValue(
+    settingsRef,
+    (snapshot) => {
+      const data = snapshot.val();
+
+      callback({
+        batteryAlertsEnabled:
+          typeof data?.batteryAlertsEnabled === "boolean"
+            ? data.batteryAlertsEnabled
+            : false,
+      });
+    },
+    (error) => {
+      console.error("알림 설정 조회 실패:", error);
+      onError?.(error);
+    },
   );
-
-  return onValue(settingsRef, (snapshot) => {
-    const data = snapshot.val();
-
-    callback({
-      batteryAlertsEnabled:
-        data?.batteryAlertsEnabled ?? false,
-    });
-  });
 };
 
 // 알림 설정 저장
-export const updateBatteryAlertSetting = async (
-  enabled: boolean,
-) => {
+export const updateBatteryAlertSetting = async (enabled: boolean) => {
   const user = auth.currentUser;
 
   if (!user) {
@@ -43,10 +47,7 @@ export const updateBatteryAlertSetting = async (
   }
 
   await set(
-    ref(
-      db,
-      `door/notificationSettings/${user.uid}/batteryAlertsEnabled`,
-    ),
+    ref(db, `door/notificationSettings/${user.uid}/batteryAlertsEnabled`),
     enabled,
   );
 };
