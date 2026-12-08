@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #f6f5f1;
+  --color-dark: #16202b;
+  --color-brand: #b4541a;
+  --color-brand-hover: #9E4815;
+  --color-brand-active: #873D12;
+  --color-alarm: #b0322a;
+  --color-ok: #1f6b45;
+  --color-sub: #5a6370;
+  --color-line: #e3dfd5;
+  --font-sans: "Noto Sans KR", sans-serif;
+}
