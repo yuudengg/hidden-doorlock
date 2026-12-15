@@ -11,4 +11,6 @@ export default defineConfig({
       "Service-Worker-Allowed": "/",
     },
   },
+
+  base: '/hidden-doorlock/'
 });
