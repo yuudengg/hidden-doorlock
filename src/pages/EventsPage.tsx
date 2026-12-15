@@ -1,8 +1,11 @@
 import { useMemo, useState } from "react";
+
 import EventRow from "../components/EventRow";
 import TableRow from "../components/TableRow";
+
 import { useDoorStore } from "../stores/doorStore";
 import { getEventInfo } from "../utils/doorEventMapper";
+
 import type { EventFilter } from "../types/door";
 
 const filters: { label: string; value: EventFilter }[] = [
@@ -12,6 +15,7 @@ const filters: { label: string; value: EventFilter }[] = [
   { label: "배터리", value: "BATTERY" },
 ];
 
+// 시간 변환
 const formatTime = (timestamp: number) => {
   return new Date(timestamp).toLocaleTimeString("ko-KR", {
     hour: "2-digit",
@@ -20,6 +24,7 @@ const formatTime = (timestamp: number) => {
   });
 };
 
+// 날짜 키 생성
 const getDateKey = (timestamp: number) => {
   const date = new Date(timestamp);
 
@@ -30,6 +35,7 @@ const getDateKey = (timestamp: number) => {
   return `${year}-${month}-${day}`;
 };
 
+// 날짜 표시
 const formatDateLabel = (
   dateKey: string,
   todayKey: string,
@@ -51,6 +57,11 @@ const formatDateLabel = (
 const EventsPage = () => {
   const events = useDoorStore((state) => state.events);
 
+  // Firebase 로딩 및 오류 상태
+  const isEventsLoading = useDoorStore((state) => state.isEventsLoading);
+
+  const eventsError = useDoorStore((state) => state.eventsError);
+
   const [selectedFilter, setSelectedFilter] = useState<EventFilter>("ALL");
 
   const { groupedEvents, totalCount, todayKey, yesterdayKey } = useMemo(() => {
@@ -65,6 +76,9 @@ const EventsPage = () => {
     const sevenDaysAgo = new Date(today);
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
 
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
     const todayKey = getDateKey(today.getTime());
     const yesterdayKey = getDateKey(yesterday.getTime());
 
@@ -72,10 +86,7 @@ const EventsPage = () => {
       .filter((event) => {
         const eventDate = new Date(event.at);
 
-        return (
-          eventDate >= sevenDaysAgo &&
-          eventDate < new Date(today.getTime() + 86400000)
-        );
+        return eventDate >= sevenDaysAgo && eventDate < tomorrow;
       })
       .map((event) => ({
         event,
@@ -94,6 +105,7 @@ const EventsPage = () => {
       )
       .sort((a, b) => b.event.at - a.event.at);
 
+    // 날짜별 그룹화
     const groups = new Map<string, typeof filtered>();
 
     filtered.forEach((item) => {
@@ -121,6 +133,7 @@ const EventsPage = () => {
         <div className="flex items-center">
           <div className="flex flex-col gap-0.5">
             <div className="text-sm text-sub">출입 · 침입</div>
+
             <div className="font-bold text-3xl text-[#1b2430]">기록</div>
           </div>
         </div>
@@ -133,6 +146,7 @@ const EventsPage = () => {
                 key={filter.value}
                 type="button"
                 onClick={() => setSelectedFilter(filter.value)}
+                aria-pressed={selectedFilter === filter.value}
                 className={`flex shrink-0 px-4 py-2 rounded-full text-sm ${
                   selectedFilter === filter.value
                     ? "bg-dark font-bold text-[#F3F1EA]"
@@ -160,7 +174,21 @@ const EventsPage = () => {
           </div>
 
           <div className="flex flex-col gap-5 lg:gap-0 lg:overflow-auto">
-            {groupedEvents.length > 0 ? (
+            {/* 로딩 */}
+            {isEventsLoading ? (
+              <div className="flex items-center justify-center py-16 text-sm text-sub">
+                기록을 불러오는 중입니다...
+              </div>
+            ) : eventsError ? (
+              /* 조회 오류 */
+              <div
+                role="alert"
+                className="flex items-center justify-center py-16 text-sm text-alarm"
+              >
+                기록을 불러오지 못했습니다.
+              </div>
+            ) : groupedEvents.length > 0 ? (
+              /* 기록 목록 */
               groupedEvents.map(([dateKey, items]) => (
                 <div key={dateKey} className="flex flex-col gap-3 lg:gap-0">
                   {/* 날짜 */}
@@ -197,8 +225,11 @@ const EventsPage = () => {
                 </div>
               ))
             ) : (
+              /* 빈 기록 */
               <div className="flex items-center justify-center py-16 text-sm text-sub">
-                표시할 기록이 없습니다.
+                {selectedFilter === "ALL"
+                  ? "최근 7일간 기록이 없습니다."
+                  : "선택한 조건에 해당하는 기록이 없습니다."}
               </div>
             )}
           </div>
