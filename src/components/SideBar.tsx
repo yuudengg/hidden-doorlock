@@ -1,6 +1,6 @@
 import { HomeIcon, LockIcon, SunIcon, TextAlignStart } from "lucide-react";
 import { NavLink } from "react-router";
-import { useDoorStore } from "../stores/doorStore";
+import { useDoorOnline } from "../hooks/useDoorOnline";
 
 const SideBar = () => {
   const menuItems = [
@@ -21,8 +21,7 @@ const SideBar = () => {
     },
   ];
 
-  const doorInfo = useDoorStore((state) => state.doorInfo);
-  const isOnline = doorInfo?.online;
+  const isOnline = useDoorOnline();
 
   return (
     <div className="hidden lg:flex flex-col w-60 h-dvh bg-dark gap-1.5 px-4 pt-7 pb-6">

@@ -8,6 +8,7 @@ import EventRow from "../components/EventRow";
 import { useDoorStore } from "../stores/doorStore";
 import { getEventInfo } from "../utils/doorEventMapper";
 import { sendUnlockCommand } from "../services/doorCommand";
+import { useDoorOnline } from "../hooks/useDoorOnline";
 
 // 시간 변환
 const formatTime = (timestamp: number) => {
@@ -51,7 +52,7 @@ const HomePage = () => {
 
   // Firebase 상태 데이터
   const batteryLevel = doorInfo?.battery ?? 0;
-  const isOnline = doorInfo?.online === true;
+  const isOnline = useDoorOnline();
 
   const lastUpdated = doorInfo?.updatedAt
     ? formatTime(doorInfo.updatedAt)
@@ -102,7 +103,7 @@ const HomePage = () => {
   const [commandError, setCommandError] = useState("");
 
   const handleRemoteUnlock = async () => {
-    if (isSending || isStatusLoading || statusError || !doorInfo?.online) {
+    if (isSending || isStatusLoading || statusError || !isOnline) {
       return;
     }
 
@@ -124,13 +125,13 @@ const HomePage = () => {
 
   // 원격 열기 버튼 상태
   const isUnlockDisabled =
-    isSending || isStatusLoading || !!statusError || !doorInfo?.online;
+    isSending || isStatusLoading || !!statusError || !isOnline;
 
   const unlockLabel = isStatusLoading
     ? "상태 확인 중..."
     : isSending
       ? "전송 중..."
-      : !doorInfo?.online
+      : !isOnline
         ? "오프라인"
         : "원격 열기";
 
